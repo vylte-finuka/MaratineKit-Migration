@@ -18,13 +18,13 @@
 ---
 
 > [!WARNING]
-> এটি পরীক্ষামূলক সংস্করণ। UIKit রূপান্তরকারী এখনও কোনো বাস্তব প্রকল্পে পরীক্ষা করা হয়নি: ব্যবহারের আগে তৈরি হওয়া কোড দেখে নিন এবং কম্পাইল করুন।
+> এটি পরীক্ষামূলক সংস্করণ। UIKit রূপান্তরকারী শুধু একটি ছোট নমুনা প্রকল্পে পরীক্ষা করা হয়েছে, কোনো বাস্তব প্রকল্পে নয়: ব্যবহারের আগে তৈরি হওয়া কোড দেখে নিন এবং কম্পাইল করুন।
 
 ## টুলসমূহ
 
 | স্ক্রিপ্ট | উৎস | ফলাফল |
 |---|---|---|
-| [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | Swift ও UIKit-এ লেখা Xcode প্রকল্প (Expo বা React Native ছাড়া) | একটি `.marep` অ্যাপ, প্রতিটি `UIViewController`-এর জন্য একটি স্ক্রিন |
+| [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | Swift ও UIKit-এ লেখা Xcode প্রকল্প (`.swift`, `.storyboard`, `.xib`, `.xcassets`; Expo বা React Native ছাড়া) | একটি `.marep` অ্যাপ, প্রতিটি `UIViewController`-এর জন্য একটি স্ক্রিন |
 | [`generate_mara_from_swift_v3.py`](generate_mara_from_swift_v3.py) | iOS-এর নেটিভ npm প্যাকেজ (React Native, Expo) | `.mara` মডিউল, JavaScript ব্রিজ ও অ্যাপের কাঠামো |
 
 ## ইনস্টলেশন
@@ -36,6 +36,8 @@
 ```powershell
 choco install maratine --pre --source "C:\maratine;https://community.chocolatey.org/api/v2/"
 ```
+
+প্যাকেজে আছে কম্পাইলার, `marai`, স্ট্যান্ডার্ড লাইব্রেরি এবং Slura OS-সহ Shixbook To1 সিমুলেটর।
 
 ইনস্টলেশনের সময় লাইসেন্স চুক্তি গ্রহণ করতে হবে। এরপর নতুন টার্মিনাল খুলে `maratine-cc --version` দিয়ে যাচাই করুন।
 
@@ -50,7 +52,7 @@ code --install-extension maratine-language-0.1.3.vsix
 ## UIKit প্রকল্প রূপান্তর
 
 ```powershell
-python generate_mara_from_uikit.py "C:\MonProjet" "C:\MesApps"
+python generate_mara_from_uikit.py "C:\MyProject" "C:\MyApps"
 ```
 
 | বিকল্প | কাজ |
@@ -73,18 +75,35 @@ python generate_mara_from_uikit.py "C:\MonProjet" "C:\MesApps"
 | `UIStepper` | Stepper |
 | `UISegmentedControl` | Segmented |
 | `UIProgressView` | Progress |
-| `UITableView` | Row |
+| `UITableView` | Row (শুধু ধ্রুবক অ্যারে) |
 | `UIAlertController` | Dialog |
 
 অ্যাকশনের কোডও অনূদিত হয়: ভেরিয়েবল, শর্ত, লুপ, ফাংশন, সতর্কবার্তা ও নেভিগেশন। যে লাইনের কোনো সমতুল্য নেই তা `NON TRADUIT` (অনূদিত নয়) মন্তব্য হিসেবে থাকে এবং কারণসহ `<App>_rapport.md` ফাইলে তালিকাভুক্ত হয়। প্রতিবেদনটি ফরাসি ভাষায় লেখা।
 
+## সিমুলেটরে অ্যাপ চালানো
+
+সিমুলেটরটি Maratine প্যাকেজের সঙ্গেই ইনস্টল হয়। অ্যাপের ফোল্ডার থেকে চালান:
+
+```powershell
+cd "C:\MyApps\MyApp.marep"
+marai build
+marai debug connect
+marai debug connect <PIN>
+marai debug start
+marai debug stop
+```
+
+প্রথম `connect` সিমুলেটর খোলে এবং একটি PIN কোড দেখায়, যা দ্বিতীয়টিতে দিতে হয়। সিমুলেটরটি ধীর: Slura যদি জানায় যে অ্যাপ সাড়া দিচ্ছে না, তবে অপেক্ষা করার বিকল্প বেছে নিন।
+
 ## React Native বা Expo মডিউল রূপান্তর
 
 ```powershell
-python generate_mara_from_swift_v3.py "C:\MonProjet\node_modules" "$env:MARATINE_STDLIB" "C:\MesApps" --react-native
+python generate_mara_from_swift_v3.py "C:\MyProject\node_modules" "$env:MARATINE_STDLIB" "C:\MyApps" --react-native
 ```
 
 স্ক্রিপ্টটি `node_modules`-এর প্রতিটি প্যাকেজের ভেতরে একটি `slura` ফোল্ডার তৈরি করে। এটি একটি নমুনা অ্যাপও তৈরি করে, `ShiDialer.marep` (`--react-native`) বা `ShiDialerExpo.marep` (`--expo`), এবং আউটপুট ফোল্ডারে **আগে থেকে থাকা একই নামের অ্যাপ প্রতিস্থাপন করে**।
+
+`--react-native` বা `--expo` না দিলে দুটি নমুনা অ্যাপই তৈরি হয়। সারাংশ বর্তমান ফোল্ডারের `mara_generation_report.json` ফাইলে লেখা হয়। প্রতিটি `slura` ফোল্ডারের `.marep` ফাইলটি একটি বিবরণ ফাইল, কম্পাইল করা অ্যাপ নয়।
 
 ## সীমাবদ্ধতা
 
@@ -93,6 +112,7 @@ python generate_mara_from_swift_v3.py "C:\MonProjet\node_modules" "$env:MARATINE
 - নেটওয়ার্ক, ক্যামেরা, মানচিত্র, ওয়েব ভিউ ও টাইমার অনূদিত হয় না।
 - রূপান্তরিত UIKit অ্যাপে ৫০টি স্টেট মান রাখা যায়।
 - তৈরি হওয়া React Native মডিউল এমন কিছু ফাংশন ডাকে যা Slura এখনও দেয় না: সেগুলো নিজে তৈরি করতে হবে।
+- `UserDefaults`: শুধু পূর্ণসংখ্যা ও বুলিয়ান সংরক্ষিত হয়।
 
 ---
 

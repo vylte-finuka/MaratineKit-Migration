@@ -7,8 +7,7 @@ extrait la logique réelle (fonctions async, événements, constantes, propriét
 cycles de vie) et génère des fichiers .mara avec une logique réelle (pas des stubs),
 ainsi que les fichiers bridge JS, Maraset.yaml, RAbstractallowing.xml et .marep.
 
-Le script suit le pattern de HealthKit.mara (vars module-level supportées par le
-compilateur mara) et génère des projets compatibles avec `marai new` / `marai build`.
+Le script suit le pattern de HealthKit.mara (état dans le corps du composant) et génère des projets compatibles avec `marai new` / `marai build`.
 
 Usage:
     python generate_mara_from_swift_v3.py [node_modules_root] [maratine_base_dir] [output_dir]
@@ -685,8 +684,14 @@ def should_ignore_file(file_path: Path) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# Génération de contenu .mara (pattern HealthKit.mara avec vars module-level)
+# Génération de contenu .mara (pattern HealthKit.mara avec état dans le composant)
 # --------------------------------------------------------------------------- #
+
+def component_name(module_name: str) -> str:
+    """Nom du composant Maratine qui contient le module (majuscule initiale)."""
+    name = re.sub(r"\W", "", module_name) or "Module"
+    return name[0].upper() + name[1:]
+
 
 def generate_mara_header(module_name: str, source_file: str, package_name: str) -> str:
     """Génère l'en-tête d'un fichier .mara."""
@@ -729,7 +734,7 @@ def generate_mara_state_vars(async_funcs: List[Dict], events: List[str],
                               lifecycle: Dict[str, str]) -> str:
     """Génère les variables d'état (var) du module, suivant le pattern HealthKit.mara.
 
-    Le compilateur mara SUPPORTE les vars module-level (comme dans HealthKit.mara).
+    Elles sont écrites dans le corps du composant (voir generate_mara_file).
     Chaque fonction async Swift a une variable _<name>_result pour stocker le résultat.
     """
     lines = []
@@ -754,21 +759,24 @@ def generate_mara_private_refresh(async_funcs: List[Dict], events: List[str],
                                    lifecycle: Dict[str, str],
                                    module_name: str,
                                    frameworks: List[str]) -> str:
-    """Génère la fonction privée _Refresh qui lit l'état réel depuis DrvAPIInterCon.
+    """Génère la fonction _Refresh qui lit l'état réel depuis DrvAPIInterCon.
 
-    Suit le pattern HealthKit.mara : met à jour les vars module-level _*_result.
+    Suit le pattern HealthKit.mara : met à jour les vars du composant _*_result.
     """
     safe_module = sanitize_mara_name(module_name)
     lines = []
 
-    lines.append("// _Refresh – lit l'état réel depuis les APIs matérielles via DrvAPIInterCon (privé)")
-    lines.append("rel cl _Refresh: [] [")
+    lines.append("// _Refresh – lit l'état réel depuis les APIs matérielles via DrvAPIInterCon")
+    # Publique : appelée par <Module***_Refresh>, elle disparaîtrait avec -O si elle était privée.
+    lines.append("rel op _Refresh: [] [")
 
-    # Mettre à jour le résultat de chaque fonction async
+    # Fonctions sans paramètre seulement : les autres sont appelées par leur opération,
+    # avec leurs arguments.
     for f in async_funcs:
+        if f["params"]:
+            continue
         safe_name = f["mara_name"]
         drv_name = f"DrvAPIInterCon***{safe_module}{f['name']}***"
-        lines.append(f"    let _: <i32> = <{drv_name}()>;")
         lines.append(f"    _{safe_name}_result = <{drv_name}()>;")
 
     # Mettre à jour les événements
@@ -795,7 +803,8 @@ def has_observing(lifecycle: Dict[str, str], events: List[str]) -> bool:
 def generate_mara_async_ops(async_funcs: List[Dict], module_name: str) -> str:
     """Génère les opérations publiques rel op pour chaque fonction async.
 
-    Suit le pattern HealthKit.mara : appelle _Refresh() puis lit la var _*_result.
+    Suit le pattern HealthKit.mara : sans paramètre, passe par _Refresh ;
+    avec paramètres, appelle la fonction native et garde son résultat.
     """
     safe_module = sanitize_mara_name(module_name)
     lines = []
@@ -807,14 +816,13 @@ def generate_mara_async_ops(async_funcs: List[Dict], module_name: str) -> str:
 
         lines.append(f"// {f['name']} – depuis Swift source")
         lines.append(f"rel op {safe_name}: [{params_str}] [")
-        lines.append(f"    let _: <i32> = _Refresh();")
         if f['params']:
             args = ", ".join([p['mara_name'] for p in f['params']])
-            lines.append(f"    let _: <i32> = <{drv_name}>({args});")
+            lines.append(f"    _{safe_name}_result = <{drv_name}>({args});")
         else:
-            lines.append(f"    let _: <i32> = <{drv_name}>();")
-        lines.append(f"    ret _{safe_name}_result;")
+            lines.append(f"    let _: <i32> = <{component_name(module_name)}***_Refresh>();")
         lines.append(f'    log: "{safe_module}: {f["name"]} called";')
+        lines.append(f"    ret _{safe_name}_result;")
         lines.append("];")
         lines.append("")
 
@@ -825,7 +833,7 @@ def generate_mara_lifecycle_ops(lifecycle: Dict[str, str], module_name: str,
                                  has_observing_flag: bool) -> str:
     """Génère les opérations de cycle de vie (OnCreate, OnDestroy, etc.).
 
-    Suit le pattern HealthKit.mara : utilise les vars module-level _available, _observing.
+    Suit le pattern HealthKit.mara : utilise les vars du composant _available, _observing.
     """
     safe_module = sanitize_mara_name(module_name)
     lines = []
@@ -927,8 +935,10 @@ def generate_mara_file(module_name: str, source_file: str, package_name: str,
     safe_module = sanitize_mara_name(module_name)
     has_obs = has_observing(lifecycle, events)
 
+    # Le compilateur n'accepte l'état (var) et les constantes (let) que dans un corps
+    # de composant : tout le module est donc placé dans « rel op <Module> … t [ ] ».
+    component = component_name(module_name)
     content = []
-    content.append(generate_mara_header(module_name, source_file, package_name))
 
     if constants:
         content.append("// Constantes depuis le module Swift")
@@ -954,7 +964,9 @@ def generate_mara_file(module_name: str, source_file: str, package_name: str,
         content.append("// Opérations de cycle de vie")
         content.append(generate_mara_lifecycle_ops(lifecycle, module_name, has_obs))
 
-    return "\n".join(content)
+    body = "\n".join(("    " + line).rstrip() for line in "\n".join(content).strip("\n").split("\n"))
+    return (generate_mara_header(module_name, source_file, package_name)
+            + f"rel op {component}: <[string ComponentView]>t [\n\n{body}\n];\n")
 
 
 # --------------------------------------------------------------------------- #
@@ -1086,7 +1098,7 @@ def generate_oentry_mara(module_name: str, lifecycle: Dict[str, str],
                           async_funcs: List[Dict], events: List[str]) -> str:
     """Génère le fichier OEntry.mara (point d'entrée du module) de manière dynamique.
 
-    Suit le pattern HealthKit.mara avec vars module-level.
+    Suit le pattern HealthKit.mara avec état dans le composant.
     """
     safe_module = sanitize_mara_name(module_name)
     has_obs = has_observing(lifecycle, events)
@@ -1101,8 +1113,6 @@ def generate_oentry_mara(module_name: str, lifecycle: Dict[str, str],
     lines.append("")
     lines.append("#base <MaratineKit>;")
     lines.append("#base <std***ComTpe***SlulFrmt***DrvAPIInterCon>;")
-    lines.append("")
-    lines.append(f'let MODULE_NAME: <string> = "{safe_module}";')
     lines.append("")
 
     # OnCreate
@@ -1681,8 +1691,6 @@ assets:
 #base <MaratineKit>;
 #base <std***ComTpe***SlulFrmt***DrvAPIInterCon>;
 
-let MODULE_NAME: <string> = "{project_name}";
-
 rel op OnCreate: [] [
     let _: <bool> = <DrvAPIInterCon***{project_name}Init***>();
     log: "{project_name}: OnCreate";
@@ -1968,8 +1976,6 @@ assets:
 
 #base <MaratineKit>;
 #base <std***ComTpe***SlulFrmt***DrvAPIInterCon>;
-
-let MODULE_NAME: <string> = "{project_name}";
 
 rel op OnCreate: [] [
     let _: <bool> = <DrvAPIInterCon***{project_name}Init***>();

@@ -2674,13 +2674,13 @@ rel op Decimal: [v i32, dec i32] [
     if (d == 1) [ pas = 100; ];
     if (d == 0) [ pas = 1000; ];
     a = (a + (pas / 2)) / pas;
-    let base: <i32> = 1000 / pas;
-    let ent: <i32> = a / base;
+    let unite: <i32> = 1000 / pas;
+    let ent: <i32> = a / unite;
     var out: <ptr> = <DrvManSpec***StrConcat***>(signe, <DrvManSpec***IntToStr***>(ent));
     if (d == 0) [ ret out; ];
-    let reste: <i32> = a - (ent * base);
+    let reste: <i32> = a - (ent * unite);
     out = <DrvManSpec***StrConcat***>(out, ".");
-    if (d >= 2 && reste < (base / 10)) [ out = <DrvManSpec***StrConcat***>(out, "0"); ];
+    if (d >= 2 && reste < (unite / 10)) [ out = <DrvManSpec***StrConcat***>(out, "0"); ];
     if (d == 3 && reste < 10) [ out = <DrvManSpec***StrConcat***>(out, "0"); ];
     ret <DrvManSpec***StrConcat***>(out, <DrvManSpec***IntToStr***>(reste));
 ];

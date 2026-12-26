@@ -18,13 +18,13 @@
 ---
 
 > [!WARNING]
-> Version expérimentale. Le convertisseur UIKit n'a pas encore été essayé sur un vrai projet : relisez le code produit et compilez-le avant de l'utiliser.
+> Version expérimentale. Le convertisseur UIKit n'a été essayé que sur un petit projet d'exemple, pas sur un vrai projet : relisez le code produit et compilez-le avant de l'utiliser.
 
 ## Les outils
 
 | Script | Point de départ | Résultat |
 |---|---|---|
-| [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | Projet Xcode en Swift et UIKit, sans Expo ni React Native | Une app `.marep`, avec un écran par `UIViewController` |
+| [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | Projet Xcode en Swift et UIKit (`.swift`, `.storyboard`, `.xib`, `.xcassets`), sans Expo ni React Native | Une app `.marep`, avec un écran par `UIViewController` |
 | [`generate_mara_from_swift_v3.py`](generate_mara_from_swift_v3.py) | Paquets npm natifs iOS (React Native, Expo) | Modules `.mara`, pont JavaScript et squelettes d'app |
 
 ## Installation
@@ -36,6 +36,8 @@ Il faut Windows 64 bits, [Chocolatey](https://chocolatey.org/install) et environ
 ```powershell
 choco install maratine --pre --source "C:\maratine;https://community.chocolatey.org/api/v2/"
 ```
+
+Le paquet contient le compilateur, `marai`, la bibliothèque standard et le simulateur du Shixbook To1 avec Slura OS.
 
 L'installation demande d'accepter le contrat de licence. Ouvrez ensuite un nouveau terminal et vérifiez avec `maratine-cc --version`.
 
@@ -73,10 +75,25 @@ Chaque contrôle UIKit devient un contrôle du kit ShiUI :
 | `UIStepper` | Stepper |
 | `UISegmentedControl` | Segmented |
 | `UIProgressView` | Progress |
-| `UITableView` | Row |
+| `UITableView` | Row (tableaux constants seulement) |
 | `UIAlertController` | Dialog |
 
 Le code des actions est aussi traduit : variables, conditions, boucles, fonctions, alertes et navigation. Une ligne sans équivalent reste en commentaire `NON TRADUIT` et figure dans `<App>_rapport.md`, avec sa raison.
+
+## Essayer l'app sur le simulateur
+
+Le simulateur est installé avec le paquet Maratine. Depuis le dossier de l'app :
+
+```powershell
+cd "C:\MesApps\MonApp.marep"
+marai build
+marai debug connect
+marai debug connect <PIN>
+marai debug start
+marai debug stop
+```
+
+Le premier `connect` ouvre le simulateur et affiche un code PIN, à donner au second. Le simulateur est lent : si Slura affiche « ne répond pas », choisissez « Attendre ».
 
 ## Convertir des modules React Native ou Expo
 
@@ -86,6 +103,8 @@ python generate_mara_from_swift_v3.py "C:\MonProjet\node_modules" "$env:MARATINE
 
 Le script écrit un dossier `slura` dans chaque paquet de `node_modules`. Il crée aussi une app modèle, `ShiDialer.marep` (`--react-native`) ou `ShiDialerExpo.marep` (`--expo`), et **remplace celle qui existe déjà** dans le dossier de sortie.
 
+Sans `--react-native` ni `--expo`, les deux apps modèles sont créées. Le résumé est écrit dans `mara_generation_report.json`, dans le dossier courant. Le fichier `.marep` placé dans chaque dossier `slura` est une fiche descriptive, pas une app compilée.
+
 ## Limites
 
 - Les contraintes Auto Layout ne sont pas reproduites : les contrôles sont empilés dans l'ordre d'ajout.
@@ -93,6 +112,7 @@ Le script écrit un dossier `slura` dans chaque paquet de `node_modules`. Il cr�
 - Réseau, caméra, cartes, vues web et minuteries ne sont pas traduits.
 - Une app UIKit convertie dispose de 50 valeurs d'état.
 - Les modules React Native générés appellent des fonctions que Slura ne fournit pas toutes : elles restent à implémenter.
+- `UserDefaults` : seuls les nombres entiers et les booléens sont conservés.
 
 ---
 
