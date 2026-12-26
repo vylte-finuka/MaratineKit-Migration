@@ -1,0 +1,6 @@
+__pycache__/
+*.marep/
+*_rapport.md
+mara_generation_report.json
+build_uikit/
+node_modules/
