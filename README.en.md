@@ -18,14 +18,27 @@
 ---
 
 > [!WARNING]
-> Experimental. The UIKit converter has only been tried on a small sample project, not on a real one: review the generated code and compile it before using it.
+> Experimental. The UIKit converter has only been tried on small sample projects: review the generated code and compile it before using it.
 
-## The tools
+## Which tool to use
 
-| Script | Starting point | Result |
+| Your project | Tool | Result |
 |---|---|---|
-| [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | Xcode project in Swift and UIKit (`.swift`, `.storyboard`, `.xib`, `.xcassets`), without Expo or React Native | A `.marep` app with one screen per `UIViewController` |
-| [`generate_mara_from_swift_v3.py`](generate_mara_from_swift_v3.py) | Native iOS npm packages (React Native, Expo) | `.mara` modules, a JavaScript bridge and app skeletons |
+| Xcode app in Swift and UIKit | [`generate_mara_from_uikit.py`](generate_mara_from_uikit.py) | A `.marep` app, one screen per `UIViewController` |
+| Native iOS modules for React Native or Expo | [`generate_mara_from_swift_v3.py`](generate_mara_from_swift_v3.py) | `.mara` modules, a JavaScript bridge and a sample app |
+
+## What is read, language by language
+
+| Source | UIKit converter | React Native / Expo converter |
+|---|---|---|
+| Swift with UIKit (`.swift`) | Screens, controls and action code | Not intended |
+| Swift in an Expo module | Not intended | Functions, events, constants |
+| SwiftUI | Listed in the report, not converted | Not converted |
+| Objective-C (`.m`, `.mm`, `.h`) | Ignored, without a warning | Exported methods |
+| Interface Builder (`.storyboard`, `.xib`) | Controls, connections and navigation | Not read |
+| Images (`.xcassets`) | PNG images and the app icon | Images are copied |
+| JavaScript, TypeScript | Not read | Not converted: a `.js` bridge is created |
+| Translations (`NSLocalizedString`) | Not translated, redo them in `.slpl` | Not translated |
 
 ## Installation
 
@@ -37,19 +50,34 @@ You need 64-bit Windows, [Chocolatey](https://chocolatey.org/install) and about 
 choco install maratine --pre --source "C:\maratine;https://community.chocolatey.org/api/v2/"
 ```
 
-The package contains the compiler, `marai`, the standard library and the Shixbook To1 simulator with Slura OS.
+The installer asks you to accept the licence agreement. It provides the compiler, `marai`, the standard library and the Shixbook To1 simulator with Slura OS. Then open a new terminal and check with `maratine-cc --version`.
 
-The installer asks you to accept the licence agreement. Then open a new terminal and check with `maratine-cc --version`.
+**Already installed?** The package was fixed without changing its name or version. Download it again, then force the reinstall:
+
+```powershell
+choco install maratine --pre --force --source "C:\maratine;https://community.chocolatey.org/api/v2/"
+```
 
 ### 2. Visual Studio Code extension
 
-Highlighting, diagnostics, completion and hover for `.mara` files. Download [`maratine-language-0.1.3.vsix`](https://github.com/vylte-finuka/Maratinelang/releases/download/v0.1.0-beta/maratine-language-0.1.3.vsix), then run this from its folder:
+It adds highlighting, diagnostics, completion and hover help for `.mara` files. Download [`maratine-language-0.1.3.vsix`](https://github.com/vylte-finuka/Maratinelang/releases/download/v0.1.0-beta/maratine-language-0.1.3.vsix), then run this from its folder:
 
 ```powershell
 code --install-extension maratine-language-0.1.3.vsix
 ```
 
+### 3. Migration tools
+
+You need Python 3.9 or later, with no other dependency:
+
+```powershell
+git clone https://github.com/vylte-finuka/MaratineKit-Migration
+cd MaratineKit-Migration
+```
+
 ## Convert a UIKit project
+
+Give the Xcode project folder, then the folder where the app should be created:
 
 ```powershell
 python generate_mara_from_uikit.py "C:\MyProject" "C:\MyApps"
@@ -59,15 +87,43 @@ python generate_mara_from_uikit.py "C:\MyProject" "C:\MyApps"
 |---|---|
 | `--name` | App name (defaults to the Xcode project name) |
 | `--main` | Class of the first screen |
-| `--force` | Replaces an app with the same name |
+| `--force` | **Replaces** the app with the same name, including your changes |
 | `--strict` | Fails if some code was not translated |
 | `--build` | Then compiles with `marai build` |
 
-Each UIKit control becomes a ShiUI kit control:
+The folders `Pods`, `Carthage`, `build`, `DerivedData`, `.build`, `.git` and `node_modules` are ignored.
+
+### Files created
+
+```text
+MyApp_rapport.md
+MyApp.marep/
+  Maraset.yaml
+  RAbstractallowing.xml
+  MyApp.slasset/
+  base/
+    OEntry.mara
+    LAPrevent.mara
+    TemplateView.mara
+    Ecran<Xxx>.mara
+    UIKitTexte.mara
+```
+
+| File | Role |
+|---|---|
+| `Maraset.yaml` | App name, version, icon and permissions |
+| `RAbstractallowing.xml` | Authorisation rules |
+| `OEntry.mara`, `LAPrevent.mara` | Entry point and life cycle |
+| `TemplateView.mara` | Window and switching between screens |
+| `Ecran<Xxx>.mara` | One file per screen |
+| `UIKitTexte.mara` | Editable text |
+
+### Controls
 
 | UIKit | ShiUI |
 |---|---|
-| `UILabel`, `UIImageView` | Label, Image |
+| `UILabel` | Label |
+| `UIImageView` | Image |
 | `UIButton` | Button |
 | `UITextField`, `UITextView`, `UISearchBar` | Field |
 | `UISwitch` | Toggle |
@@ -75,44 +131,179 @@ Each UIKit control becomes a ShiUI kit control:
 | `UIStepper` | Stepper |
 | `UISegmentedControl` | Segmented |
 | `UIProgressView` | Progress |
-| `UITableView` | Row (constant arrays only) |
+| `UITableView` | Row |
 | `UIAlertController` | Dialog |
 
-Action code is translated too: variables, conditions, loops, functions, alerts and navigation. A line with no equivalent stays as a `NON TRADUIT` (not translated) comment and is listed with its reason in `<App>_rapport.md`. The report is written in French.
+`UITableView` is converted only for a constant array.
 
-## Try the app on the simulator
+### Swift code and Maratine code
 
-The simulator is installed with the Maratine package. From the app folder:
+| Swift | Maratine |
+|---|---|
+| `func double(_ n: Int) -> Int { return n * 2 }` | `rel op F_double: [win i32, p_n i32] [ ret (p_n * 2); ];` |
+| `let x = 3` | `let x: <i32> = 3;` |
+| `var x = 0` | `var x: <i32> = 0;` |
+| `if a && b { … } else { … }` | `if (a != 0 && b != 0) [ … ] else [ … ];` |
+| `for i in 0..<3 { … }` | `loop (i < 3) [ … i = i + 1; ];` |
+| `guard n < 100 else { return }` | `if (n >= 100) [ ret 0; ];` |
+| `"Total : \(n)"` | `<DrvManSpec***StrConcat***>("Total : ", <DrvManSpec***IntToStr***>(n))` |
+| `UserDefaults.standard.set(n, forKey: "n")` | `<DrvAPIInterCon***PrefSetInt***>("App.n", n)` |
+
+This table is simplified: in the app, a screen's variables are stored in its window state (`WinState`). Decimal numbers are stored in thousandths, and each editable text holds 256 bytes. Alerts, navigation and the clipboard are translated too.
+
+### Finish by hand
+
+A line with no equivalent stays as a `NON TRADUIT` (not translated) comment with its Swift line number. It is also listed, with the reason, in `<App>_rapport.md`. The report is written in French.
+
+1. Open the report and deal with each line.
+2. Search for `NON TRADUIT` in `base` and write the matching Maratine code.
+3. Redo the layout and colours: controls are stacked in the order they were added.
+4. Do not run the tool again with `--force` afterwards: you would lose your changes.
+
+## Translate the app
+
+Text from `NSLocalizedString` and `Localizable.strings` is not carried over. Create a `langs` folder in the app with one file per language, for example `langs/fr-FR.slpl`:
+
+```text
+name: fr-FR
+keyboard: AZERTY (France)
+
+msgid "New game"
+msgstr "Nouvelle partie"
+```
+
+Then display the text with `Tr`:
+
+```text
+<MaratineKit***SluLang***Core***Tr>("New game")
+```
+
+Apps in the Vyft registry use `en-US`, `fr-FR`, `ko-KR`, `zh-CN`, `zh-MO` and `zh-TW`. Slura OS also offers `bn-BD`, `mg-MG`, `nb-NO` and `pt-BR`.
+
+## Create a watch face
+
+A UIKit watch face relies on rotations and timers, which the converter does not translate. Keep the background image and draw the hands with ShiUIWear:
+
+```text
+let _: <i32> = <MaratineKit***ShiUI***Wear***FaceInfo>(x, y, side, 300, 2, 0xFF7A3B46, fnt);
+let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>(x, y, side, <MaratineKit***ShiUI***Wear***FaceHourDeg>(), (0 - 22), 134, 11, 0xFFB5655C);
+let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>(x, y, side, <MaratineKit***ShiUI***Wear***FaceMinuteDeg>(), (0 - 26), 198, 8, 0xFFC27468);
+let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>(x, y, side, <MaratineKit***ShiUI***Wear***FaceSecondDeg>(), (0 - 40), 224, 2, 0xFF8C3F4A);
+let _: <i32> = <MaratineKit***ShiUI***Wear***FaceCap>(x, y, side, 16, 0xFFB5655C);
+```
+
+| Function | Use |
+|---|---|
+| `FaceHand` | Hand: angle, start, length, thickness, colour |
+| `FaceCap` | Centre cap |
+| `FaceTicks` | Hour or minute marks |
+| `FaceText` | Free text |
+| `FaceInfo` | `1` battery, `2` date, `3` next alarm, `4` unread messages |
+| `IsWatch`, `IsPhone` | Current device mode |
+
+Sizes are measured on a 480-point grid. The face opens as an app: ShiClock does not yet let you choose it as the system watch face.
+
+## Compile
 
 ```powershell
 cd "C:\MyApps\MyApp.marep"
 marai build
+```
+
+| Option | Effect |
+|---|---|
+| `--arch=arm64` | For a Slura device |
+| `--arch=x64` | For development and testing |
+| `-O` | Turns on optimisations |
+| `--out-dir=<folder>` | Output folder |
+| `--verbose` | Shows details |
+
+## Try it on the simulator
+
+From the app folder:
+
+```powershell
 marai debug connect
 marai debug connect <PIN>
-marai debug start
+marai debug start --log
 marai debug stop
 ```
 
-The first `connect` opens the simulator and shows a PIN code to pass to the second one. The simulator is slow: if Slura says the app is not responding, choose to wait.
+The first `connect` opens the simulator and shows a PIN code to pass to the second one. `start` compiles the app and then opens it, and `--log` shows the log.
+
+| `marai debug` command | Effect |
+|---|---|
+| `screenshot capture.png` | Captures the screen |
+| `tap X Y` | Taps a point |
+| `swipe X1 Y1 X2 Y2` | Swipes |
+| `text "..."` | Types text |
+| `key enter` | Presses a key |
+| `stop --keep-simulator` | Closes only the app |
+| `disconnect` | Removes the pairing |
+
+| Simulator key | Position |
+|---|---|
+| F1 | Closed |
+| F2 | Laptop |
+| F3 | Tent |
+| F4 | Tablet |
+| F11 | Phone |
+| F12 | Watch |
 
 ## Convert React Native or Expo modules
+
+Install the project's npm packages first, then run:
 
 ```powershell
 python generate_mara_from_swift_v3.py "C:\MyProject\node_modules" "$env:MARATINE_STDLIB" "C:\MyApps" --react-native
 ```
 
-The script writes a `slura` folder inside each package in `node_modules`. It also creates a sample app, `ShiDialer.marep` (`--react-native`) or `ShiDialerExpo.marep` (`--expo`), and **replaces any existing one** in the output folder.
+| Option | Sample app created |
+|---|---|
+| `--react-native` | `ShiDialer.marep` |
+| `--expo` | `ShiDialerExpo.marep` |
+| `--all` or none | Both |
 
-Without `--react-native` or `--expo`, both sample apps are created. The summary is written to `mara_generation_report.json` in the current folder. The `.marep` file placed in each `slura` folder is a descriptor, not a compiled app.
+> [!CAUTION]
+> A sample app already in the output folder is **replaced**.
+
+Each converted package gets a `slura` folder:
+
+```text
+node_modules/<package>/slura/
+  Maraset.yaml
+  RAbstractallowing.xml
+  <package>.marep
+  base/<Module>.mara
+  base/OEntry_<module>.mara
+  bridge/<module>Bridge.js
+```
+
+The `<package>.marep` file is a descriptor, not a compiled app. The summary is written to `mara_generation_report.json` in the current folder. Reinstalling `node_modules` deletes the `slura` folders, so keep a copy.
+
+## Publish on ShiMarket
+
+ShiMarket only installs packages signed with Vyft Ltd's private key. You can therefore try a package you compiled on the simulator, but not install it from a registry. Published apps are in [`vyft_ltd_registry`](https://github.com/vylte-finuka/vyft_ltd_registry).
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| The simulator stays stuck on `[S]` | Download the Maratine package again and reinstall with `--force` |
+| Slura says the app is not responding | Choose to wait: the simulator is slow |
+| ShiLooker no longer opens after `debug start` | Restart the simulator |
+| `MaratineKit base n'existe pas` (library folder not found) | Open a new terminal and check `$env:MARATINE_STDLIB` |
+| `aucun UIViewController ni storyboard trouvé` (no screen found) | The project uses SwiftUI or Objective-C, or the folder is wrong |
+| `existe déjà` (already exists) | Choose another name with `--name`, or `--force` to replace it |
 
 ## Limits
 
-- Auto Layout constraints are not reproduced: controls are stacked in the order they were added.
-- SwiftUI screens are reported, not converted.
-- Networking, camera, maps, web views and timers are not translated.
+- Auto Layout constraints, background colours, rounded corners and animations are not reproduced.
+- Networking, camera, maps, web views, dates and timers are not translated.
+- No equivalent: `MKMapView`, `WKWebView`, `UIDatePicker`, `UIPickerView`, `UICollectionView`, `UIActivityIndicatorView`, `UIPageControl`, `UIColorWell`, `AVPlayerLayer`, `ARSCNView`.
 - A converted UIKit app has 50 state values.
-- Generated React Native modules call functions that Slura does not all provide: these still have to be implemented.
 - `UserDefaults`: only integers and booleans are kept.
+- React Native and Expo modules call functions that Slura does not all provide: these still have to be written.
 
 ---
 
